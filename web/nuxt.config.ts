@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
+  // Deploy di shared hosting (tanpa Node.js): NUXT_SSR=false nuxi generate -> SPA statis
+  // yang disajikan Laravel dari folder api/public, satu domain dengan API (tanpa CORS).
+  ssr: process.env.NUXT_SSR !== 'false',
+  buildDir: process.env.NUXT_BUILD_DIR || '.nuxt',
   modules: ['@nuxtjs/color-mode'],
   css: ['@fontsource-variable/inter', '~/assets/css/main.css'],
   vite: {

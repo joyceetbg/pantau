@@ -25,3 +25,9 @@ _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Frontend SPA hasil build (dikirim oleh scripts/deploy-alwaysdata.sh)
+/public/_nuxt
+/public/_fonts
+/public/spa.html
+/public/favicon.svg

@@ -2,3 +2,6 @@
 Thumbs.db
 .idea/
 .vscode/
+
+# Rahasia deploy lokal (jangan pernah di-commit)
+.secrets.env

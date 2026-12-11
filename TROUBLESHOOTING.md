@@ -95,3 +95,45 @@ Unit test `SslCertificateCheckerTest` memakai pesan error asli hasil uji coba in
 openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 42 -subj "/CN=localhost"
 openssl s_server -accept 8443 -cert cert.pem -key key.pem -www
 ```
+
+---
+
+## 5. Rate limit login memblokir semua orang sekaligus di hosting
+
+**Gejala (ditemukan sebelum deploy, lewat test)**
+Di belakang proxy/load balancer (Render, Vercel, Nginx), setelah 10 percobaan login gagal dari
+*satu* pengunjung, pengunjung lain juga mendapat `429 Too Many Requests`.
+
+**Penyebab**
+Rate limiter Laravel mengelompokkan request berdasarkan IP. Tanpa konfigurasi *trusted proxies*,
+`$request->ip()` mengembalikan IP proxy (sama untuk semua pengunjung), bukan IP asli dari
+header `X-Forwarded-For`.
+
+**Solusi**
+`$middleware->trustProxies(at: '*')` di `bootstrap/app.php`.
+
+**Pencegahan**
+Test `test_login_rate_limit_is_per_client_ip_behind_proxy` mensimulasikan dua pengunjung di
+belakang proxy yang sama. Test ini sudah dibuktikan **gagal** tanpa perbaikan (429 alih-alih 422).
+
+---
+
+## 6. Seeder akun demo akan crash di production (Faker tidak terpasang)
+
+**Gejala (ditemukan saat menyiapkan Dockerfile)**
+`DatabaseSeeder` memakai `User::factory()` dan `Monitor::factory()`. Factory memanggil `fake()`
+(library Faker), padahal Faker adalah dependensi **dev** dan tidak diinstal oleh
+`composer install --no-dev` di image Docker. `php artisan db:seed` saat container start akan gagal.
+
+**Solusi**
+Seeder membuat data langsung dengan `User::create()` dan `$user->monitors()->create()`;
+factory tetap dipakai khusus untuk test.
+
+**Pencegahan**
+Job CI **Docker image** membangun image production asli, menjalankan container
+(termasuk migrasi + seeder) dan memanggil `/api/status/demo`. Jika seeder gagal, CI merah.
+
+**Pelajaran:** mencoba mensimulasikan `--no-dev` di laptop (memindahkan folder Faker, membuat
+autoloader `--no-dev`) tidak akurat, karena *package discovery* Laravel membaca
+`vendor/composer/installed.json` yang tetap berisi paket dev. Cara yang benar adalah membangun
+image yang sesungguhnya, dan itu dilakukan di CI.

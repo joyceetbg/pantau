@@ -1,8 +1,10 @@
 <script setup lang="ts">
-import { ExternalLink, LayoutDashboard, LogOut } from 'lucide-vue-next'
+import { Eye, ExternalLink, LayoutDashboard, LogOut } from 'lucide-vue-next'
 
 const { user, logout } = useAuth()
 const route = useRoute()
+const config = useRuntimeConfig()
+const isDemo = computed(() => user.value?.email === config.public.demoEmail)
 
 const initials = computed(() =>
   (user.value?.name ?? '?').split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase(),
@@ -56,6 +58,18 @@ const initials = computed(() =>
         </div>
       </nav>
     </header>
+
+    <div
+      v-if="isDemo"
+      class="border-b border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200"
+      role="note"
+    >
+      <p class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2.5 text-sm sm:px-6">
+        <Eye class="size-4 shrink-0" />
+        <span><strong class="font-semibold">Mode demo:</strong> kamu bisa melihat-lihat dan menekan "Cek sekarang", tapi tidak bisa menambah atau mengubah monitor.</span>
+        <button type="button" class="font-semibold underline underline-offset-2 hover:no-underline" @click="logout">Buat akun sendiri →</button>
+      </p>
+    </div>
 
     <main class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <slot />

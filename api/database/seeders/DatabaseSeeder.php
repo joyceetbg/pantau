@@ -13,19 +13,30 @@ class DatabaseSeeder extends Seeder
     /**
      * Akun demo: demo@pantau.test / password
      * Berisi beberapa monitor dengan riwayat cek 30 hari terakhir.
+     * URL-nya sungguhan agar pengecekan di production memberi hasil nyata;
+     * "Panel Admin" sengaja menunjuk endpoint yang selalu membalas 503 untuk contoh insiden.
      */
     public function run(): void
     {
-        $user = User::factory()->create([
+        // Aman dijalankan berulang (mis. di setiap deploy): lewati jika akun demo sudah ada.
+        if (User::where('email', config('pantau.demo_email'))->exists()) {
+            $this->command?->info('Akun demo sudah ada, seeding dilewati.');
+
+            return;
+        }
+
+        // Tanpa factory: Faker hanya ada di dependensi dev, sedangkan seeder ini juga dijalankan di production.
+        $user = User::create([
             'name' => 'Rina Kartika',
             'username' => 'demo',
-            'email' => 'demo@pantau.test',
+            'email' => config('pantau.demo_email'),
+            'password' => 'password',
         ]);
 
         $this->seedMonitor($user, 'Website Utama', 'https://example.com', baseMs: 220, outages: [[30, 18], [400, 95]], public: true);
-        $this->seedMonitor($user, 'API Produk', 'https://api.example.com/health', baseMs: 140, outages: [[600, 40], [100, 6], [20, 9]], public: true);
-        $this->seedMonitor($user, 'Blog', 'https://blog.example.com', baseMs: 480, public: true);
-        $this->seedMonitor($user, 'Panel Admin', 'https://admin.example.com', baseMs: 310, downNow: true);
+        $this->seedMonitor($user, 'API Produk', 'https://api.github.com', baseMs: 140, outages: [[600, 40], [100, 6], [20, 9]], public: true);
+        $this->seedMonitor($user, 'Blog', 'https://www.wikipedia.org', baseMs: 480, public: true);
+        $this->seedMonitor($user, 'Panel Admin', 'https://httpbin.org/status/503', baseMs: 310, downNow: true);
         $this->seedMonitor($user, 'Server Staging', 'https://staging.example.com', baseMs: 650, active: false);
     }
 
@@ -42,7 +53,7 @@ class DatabaseSeeder extends Seeder
         bool $downNow = false,
         bool $active = true,
     ): void {
-        $monitor = Monitor::factory()->for($user)->create([
+        $monitor = $user->monitors()->create([
             'name' => $name,
             'url' => $url,
             'interval_minutes' => 15,

@@ -1,0 +1,25 @@
+name: Cron
+
+# Pengganti cron untuk hosting gratis: memanggil endpoint API tiap 5 menit.
+# Sekaligus mencegah server Render Free tertidur.
+# Butuh: Settings → Secrets and variables → Actions
+#   - Variable  API_URL            (mis. https://pantau-api.onrender.com)
+#   - Secret    PANTAU_CRON_TOKEN  (sama dengan env di Render)
+
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+jobs:
+  run:
+    if: vars.API_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Panggil /api/cron/run
+        run: |
+          curl -fsS --max-time 150 --retry 2 --retry-delay 30 --retry-all-errors \
+            -X POST "${{ vars.API_URL }}/api/cron/run" \
+            -H "Accept: application/json" \
+            -H "Authorization: Bearer ${{ secrets.PANTAU_CRON_TOKEN }}"

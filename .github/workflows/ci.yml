@@ -49,6 +49,68 @@ jobs:
       - name: Tests
         run: php artisan test
 
+  api-postgres:
+    name: API (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pantau
+          POSTGRES_PASSWORD: pantau
+          POSTGRES_DB: pantau_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U pantau"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: api
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: pantau_test
+      DB_USERNAME: pantau
+      DB_PASSWORD: pantau
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_pgsql
+          coverage: none
+      - name: Install dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Tests (PostgreSQL, sama seperti production)
+        run: php artisan test
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build image
+        run: docker build -t pantau-api ./api
+      - name: Smoke test (container bisa start dan /up menjawab)
+        run: |
+          docker network create pantau
+          docker run -d --name db --network pantau -e POSTGRES_USER=p -e POSTGRES_PASSWORD=p -e POSTGRES_DB=p postgres:17
+          for i in $(seq 1 30); do docker exec db pg_isready -U p && break; sleep 1; done
+          docker run -d --name api --network pantau -p 8080:8080 \
+            -e APP_KEY=base64:$(openssl rand -base64 32) \
+            -e DB_CONNECTION=pgsql -e DB_URL=postgresql://p:p@db:5432/p \
+            -e QUEUE_CONNECTION=sync -e CACHE_STORE=database -e SESSION_DRIVER=array \
+            pantau-api
+          for i in $(seq 1 60); do curl -fsS localhost:8080/up && break; sleep 2; done
+          curl -fsS localhost:8080/api/status/demo | head -c 300
+          echo
+          docker logs api | tail -20
+
   web:
     name: Web (Nuxt)
     runs-on: ubuntu-latest

@@ -10,7 +10,7 @@
 ![PHP](https://img.shields.io/badge/PHP-8.4+-777BB4?logo=php&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 
-**[🔗 Demo langsung](#)** · **[📄 Halaman status contoh](#)** · Akun demo: `demo@pantau.test` / `password`
+**[🔗 Demo langsung](#)** · **[📄 Halaman status contoh](#)** · Akun demo (hanya-baca): `demo@pantau.test` / `password`
 
 </div>
 
@@ -36,6 +36,7 @@ pekerjaan terjadwal (scheduler & queue), dan maintenance aplikasi**.
 - 📄 **Halaman status publik** (SSR, ramah SEO) dengan bar uptime harian 30 hari
 - 🌗 **Dark mode**, responsif di HP, aksesibel (label ARIA, navigasi keyboard)
 - 🛡️ **Proteksi SSRF**: server menolak mengecek alamat privat/lokal (`127.0.0.1`, `192.168.x.x`, dll.)
+- 👀 **Akun demo hanya-baca**: pengunjung bisa mencoba tanpa merusak data demo
 
 ## Tangkapan layar
 
@@ -77,7 +78,8 @@ Rancangan lengkap (database, endpoint, halaman): [`docs/RANCANGAN.md`](docs/RANC
 | Backend | PHP 8.4, Laravel 13, Laravel Sanctum, Eloquent, Queue, Scheduler |
 | Frontend | Nuxt 4 (Vue 3, TypeScript), Tailwind CSS 4, Lucide Icons |
 | Database | SQLite (development) / MySQL (production) |
-| Kualitas | PHPUnit (35 test), Laravel Pint, vue-tsc, GitHub Actions CI |
+| Kualitas | PHPUnit (42 test, di SQLite & PostgreSQL), Laravel Pint, vue-tsc, GitHub Actions CI |
+| Deploy | Docker (FrankenPHP), Render, Vercel, Neon, GitHub Actions cron |
 
 ## Menjalankan di lokal
 
@@ -113,10 +115,14 @@ Login dengan `demo@pantau.test` / `password`.
 ### Testing
 
 ```bash
-cd api && php artisan test           # 35 test
+cd api && php artisan test           # 42 test
 cd api && vendor/bin/pint --test     # gaya kode
 cd web && npx nuxi typecheck         # pengecekan tipe TypeScript
 ```
+
+## Deploy
+
+Panduan langkah demi langkah (gratis): [`docs/DEPLOY.md`](docs/DEPLOY.md)
 
 ## Endpoint API
 
@@ -137,6 +143,7 @@ Semua endpoint diawali `/api`. Endpoint bertanda 🔒 memerlukan header `Authori
 | GET | `/monitors/{id}/checks?period=24h\|7d\|30d` 🔒 | Riwayat cek untuk grafik |
 | GET | `/monitors/{id}/incidents` 🔒 | Riwayat insiden (paginasi) |
 | GET | `/status/{username}` | Halaman status publik |
+| POST | `/cron/run` | Pemicu scheduler untuk hosting tanpa cron (header `Bearer <PANTAU_CRON_TOKEN>`) |
 
 Contoh:
 
@@ -152,6 +159,8 @@ curl -X POST http://localhost:8000/api/monitors \
 - **SSRF**: target yang di-resolve ke IP privat/lokal ditolak sebelum request dikirim.
 - **Rate limiting** pada login/daftar, cek manual, dan halaman status publik.
 - **CORS** dibatasi ke domain frontend (`FRONTEND_URL`).
+- **Trusted proxies** agar rate limit tetap per pengunjung di belakang load balancer.
+- Endpoint cron memakai token rahasia (`hash_equals`) dan tersembunyi (404) jika token tidak diset.
 - Halaman status publik **tidak menampilkan URL** monitor.
 
 ## Troubleshooting
@@ -163,11 +172,14 @@ didokumentasikan di [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md), di antaranya:
 - Perubahan perilaku `@apply` di Tailwind CSS v4
 - Prop boolean opsional di Vue yang otomatis bernilai `false`
 - Pesan error OpenSSL yang tertutup oleh `error_get_last()`
+- Rate limit yang memblokir semua pengunjung di belakang proxy
+- Seeder yang akan crash di production karena Faker hanya dependensi dev
 
 ## Rencana pengembangan
 
 - [ ] Notifikasi email & Telegram saat down/pulih
-- [ ] Deploy production (VPS + Nginx + Supervisor)
+- [x] Deploy gratis (Render + Vercel + Neon), lihat [`docs/DEPLOY.md`](docs/DEPLOY.md)
+- [ ] Deploy di VPS sendiri (Nginx + Supervisor + cron)
 - [ ] Monitor kata kunci (cek isi halaman, bukan hanya status code)
 - [ ] Jendela maintenance terjadwal
 

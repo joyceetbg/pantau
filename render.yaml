@@ -1,0 +1,32 @@
+# Render Blueprint: Dashboard Render → New → Blueprint → pilih repo ini.
+services:
+  - type: web
+    name: pantau-api
+    runtime: docker
+    plan: free
+    region: singapore
+    rootDir: api
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: Pantau
+      - key: APP_KEY          # isi hasil: php artisan key:generate --show
+        sync: false
+      - key: APP_URL          # mis. https://pantau-api.onrender.com
+        sync: false
+      - key: FRONTEND_URL     # mis. https://pantau-xxx.vercel.app
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_URL           # connection string dari Neon (postgresql://...?sslmode=require)
+        sync: false
+      - key: QUEUE_CONNECTION # tanpa worker terpisah: cek dijalankan langsung saat cron dipanggil
+        value: sync
+      - key: CACHE_STORE
+        value: database
+      - key: SESSION_DRIVER
+        value: array
+      - key: PANTAU_CRON_TOKEN
+        generateValue: true

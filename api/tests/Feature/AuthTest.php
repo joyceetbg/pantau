@@ -47,4 +47,19 @@ class AuthTest extends TestCase
     {
         $this->getJson('/api/me')->assertUnauthorized();
     }
+
+    public function test_login_rate_limit_is_per_client_ip_behind_proxy(): void
+    {
+        $user = User::factory()->create();
+        $attempt = fn (string $ip) => $this->withHeaders(['X-Forwarded-For' => $ip])
+            ->withServerVariables(['REMOTE_ADDR' => '10.0.0.1']) // IP proxy yang sama
+            ->postJson('/api/login', ['email' => $user->email, 'password' => 'salah']);
+
+        foreach (range(1, 10) as $i) {
+            $attempt('203.0.113.1');
+        }
+
+        $attempt('203.0.113.1')->assertTooManyRequests();
+        $attempt('198.51.100.7')->assertUnprocessable(); // pengunjung lain tidak ikut terblokir
+    }
 }

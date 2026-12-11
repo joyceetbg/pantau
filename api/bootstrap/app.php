@@ -13,7 +13,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Di hosting (Render, dll.) aplikasi berada di belakang proxy/load balancer.
+        // Tanpa ini semua pengunjung terlihat ber-IP sama, sehingga rate limit berlaku untuk semua orang sekaligus.
+        $middleware->trustProxies(at: '*');
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

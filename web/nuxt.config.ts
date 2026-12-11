@@ -18,6 +18,8 @@ export default defineNuxtConfig({
     public: {
       // Override saat deploy dengan env NUXT_PUBLIC_API_BASE
       apiBase: 'http://localhost:8000/api',
+      // Harus sama dengan PANTAU_DEMO_EMAIL di API (akun demo hanya-baca)
+      demoEmail: 'demo@pantau.test',
     },
   },
   app: {

@@ -48,15 +48,49 @@ Di-deploy otomatis; jangan edit file di Space ini secara langsung.
 """
 
 
+def ask_missing(values: dict[str, str]) -> None:
+    """Tampilkan kotak isian untuk nilai yang belum ada, lalu simpan ke .secrets.env."""
+    import tkinter as tk
+    from tkinter import simpledialog
+
+    prompts = {
+        "DB_URL": ("1/2: Connection string Neon",
+                   "Tempel connection string dari Neon (tombol Connect).\nDiawali postgresql://   (Ctrl+V lalu OK)"),
+        "HF_TOKEN": ("2/2: Token Hugging Face",
+                     "Tempel token Hugging Face tipe Write.\nDiawali hf_   (Ctrl+V lalu OK)"),
+    }
+    root = tk.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    for key, (title, text) in prompts.items():
+        if values.get(key):
+            continue
+        answer = simpledialog.askstring(title, text, show="•", parent=root)
+        if not answer:
+            sys.exit("Dibatalkan.")
+        values[key] = answer.strip()
+    root.destroy()
+
+    lines = [line for line in SECRETS_FILE.read_text(encoding="utf-8").splitlines()
+             if not line.startswith(("DB_URL=", "HF_TOKEN="))] if SECRETS_FILE.exists() else []
+    lines += [f"DB_URL={values['DB_URL']}", f"HF_TOKEN={values['HF_TOKEN']}"]
+    SECRETS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
 def read_secrets() -> dict[str, str]:
-    if not SECRETS_FILE.exists():
-        sys.exit(f"File {SECRETS_FILE} tidak ditemukan.")
     values = {}
-    for line in SECRETS_FILE.read_text(encoding="utf-8").splitlines():
+    for line in (SECRETS_FILE.read_text(encoding="utf-8").splitlines() if SECRETS_FILE.exists() else []):
         line = line.strip()
         if line and not line.startswith("#") and "=" in line:
             key, value = line.split("=", 1)
             values[key.strip()] = value.strip().strip('"').strip("'")
+    # Tanya ulang lewat kotak isian jika kosong atau formatnya salah.
+    if not values.get("DB_URL", "").startswith("postgresql://"):
+        values.pop("DB_URL", None)
+    if not values.get("HF_TOKEN", "").startswith("hf_"):
+        values.pop("HF_TOKEN", None)
+    if "DB_URL" not in values or "HF_TOKEN" not in values:
+        ask_missing(values)
     missing = [k for k in ["HF_TOKEN", *SECRET_KEYS] if not values.get(k) or "TEMPEL" in values[k]]
     if missing:
         sys.exit(f"Isi dulu di .secrets.env: {', '.join(missing)}")

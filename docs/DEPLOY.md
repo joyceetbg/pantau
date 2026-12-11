@@ -1,121 +1,68 @@
 # Panduan Deploy (Gratis, tanpa kartu kredit)
 
-| Bagian | Layanan | Paket |
-|---|---|---|
-| Database | [Neon](https://neon.com) (PostgreSQL) | Free: 1 GB, tidak kedaluwarsa |
-| Backend (Laravel) | [Hugging Face Spaces](https://huggingface.co/spaces) (Docker) | CPU Basic gratis, tanpa kartu |
-| Frontend (Nuxt) | [Vercel](https://vercel.com) | Hobby (gratis) |
-| Deploy otomatis API | GitHub Actions (`.github/workflows/deploy-api.yml`) | Gratis untuk repo publik |
-| Scheduler | GitHub Actions (`.github/workflows/cron.yml`) | Gratis untuk repo publik |
+Pantau berjalan di **satu shared hosting**: [alwaysdata](https://www.alwaysdata.com) paket Free
+(PHP 8.5, PostgreSQL, SSH, scheduled tasks, 1 GB, tanpa batas waktu).
 
-Hosting gratis tidak punya cron, jadi GitHub Actions memanggil `POST /api/cron/run` tiap 5 menit:
-menjalankan pengecekan **dan** menjaga server tetap bangun.
+```
+https://joyce.alwaysdata.net
+├── /api/*          → Laravel (REST API)
+├── /up             → health check Laravel
+└── selain itu      → Nuxt (SPA statis di api/public/spa.html, disajikan Laravel)
+```
 
-> **Kenapa bukan Render?** Render Free awalnya dipilih (`render.yaml` masih ada sebagai alternatif),
-> tetapi saat deploy Render meminta verifikasi kartu kredit untuk akun ini.
-> Hugging Face Spaces menjalankan Dockerfile yang sama tanpa kartu.
+Frontend dan API **satu domain**, sehingga tidak ada masalah CORS dan cukup satu server.
+Konsekuensinya Nuxt dibangun sebagai SPA (`NUXT_SSR=false nuxi generate`), bukan SSR.
 
-> **Keterbatasan versi gratis** (penting untuk dijelaskan saat ditanya):
-> - Cron GitHub Actions minimal tiap 5 menit dan kadang terlambat beberapa menit,
->   jadi interval 1 menit efektif menjadi ±5 menit.
-> - Space yang tidak dikunjungi lama bisa tertidur; cron tiap 5 menit mencegahnya.
-> - GitHub menonaktifkan workflow terjadwal jika repo tidak ada aktivitas selama 60 hari.
-
-Siapkan di Notepad (semuanya **rahasia**, jangan di-commit):
-`DB_URL` (dari Neon), `APP_KEY` (`php artisan key:generate --show`),
-`PANTAU_CRON_TOKEN` (`php -r "echo bin2hex(random_bytes(24));"`).
+| Komponen | Lokasi di server |
+|---|---|
+| Kode | `~/pantau` (git clone dari GitHub) |
+| Web root | `~/www` → symlink ke `~/pantau/api/public` |
+| Rahasia | `~/pantau/api/.env` (hanya di server, tidak di git) |
+| Database | PostgreSQL alwaysdata `joyce_pantau` (datacenter yang sama) |
+| Scheduler | Scheduled task alwaysdata tiap 1 menit: `php /home/joyce/pantau/api/artisan schedule:run` |
 
 ---
 
-## 1. Database: Neon
+## Setup pertama kali (sekali saja)
 
-1. Daftar di neon.com (bisa login dengan GitHub).
-2. **Create project** → nama `pantau`, region **AWS Asia Pacific 1 (Singapore)**.
-3. Klik **Connect** → salin **connection string** (`postgresql://...?sslmode=require`) ke Notepad.
+1. **Akun alwaysdata** → paket Free. Panel → *Remote access → SSH* mencatat host `ssh-<akun>.alwaysdata.net`.
+2. **Kunci SSH khusus deploy** (di laptop):
+   ```
+   ssh-keygen -t ed25519 -f ~/.ssh/pantau_alwaysdata -C pantau-deploy
+   type %USERPROFILE%\.ssh\pantau_alwaysdata.pub | ssh <akun>@ssh-<akun>.alwaysdata.net "mkdir -p ~/.ssh && cat >> ~/.ssh/authorized_keys"
+   ```
+3. **Database**: Panel → *Databases → PostgreSQL* → buat user dan database `joyce_pantau` (hak penuh).
+4. **Kode + .env** di server:
+   ```
+   git clone https://github.com/joyceetbg/pantau.git ~/pantau
+   cd ~/pantau/api && composer install --no-dev --optimize-autoloader
+   # buat .env: APP_ENV=production, APP_DEBUG=false, APP_KEY, APP_URL,
+   #            DB_CONNECTION=pgsql, CACHE_STORE=database, SESSION_DRIVER=array, QUEUE_CONNECTION=sync
+   ```
+   Password database diisi lewat `python scripts/set-db-alwaysdata.py` (kotak isian, tidak tampil di layar),
+   yang sekaligus menjalankan migrasi dan seeder akun demo.
+5. **Web root**: `mv ~/www ~/www-bawaan && ln -s pantau/api/public ~/www`
+6. **Scheduler**: Panel → *Advanced → Scheduled tasks* → *Run the command* →
+   `php /home/joyce/pantau/api/artisan schedule:run`, setiap **1 menit**, jangan dicentang *Disable*.
 
-## 2. Backend: Hugging Face Space
+## Deploy update (setiap ada perubahan)
 
-### 2a. Buat Space
-1. Daftar di huggingface.co (gratis, tanpa kartu).
-2. Klik foto profil → **New Space**:
-   - **Space name**: `pantau-api`
-   - **License**: MIT (opsional)
-   - **SDK**: **Docker** → template **Blank**
-   - **Hardware**: **CPU basic (free)**
-   - **Visibility**: **Public** (agar URL API bisa diakses frontend)
-3. **Create Space**. Biarkan kosong, isinya dikirim otomatis oleh GitHub Actions.
+```
+git push
+sh scripts/deploy-alwaysdata.sh
+```
 
-### 2b. Isi environment di Space
-Di halaman Space → **Settings** → **Variables and secrets**:
+Skrip ini: membangun frontend SPA di laptop → `git pull` + `composer install` + `migrate` + cache config/route/view
+di server → mengirim hasil build frontend → mengecek `/up` dan `/login`.
 
-**New secret** (nilainya tersembunyi):
-| Nama | Nilai |
+## Masalah umum
+
+| Gejala | Penyebab / solusi |
 |---|---|
-| `APP_KEY` | `base64:...` |
-| `DB_URL` | connection string Neon |
-| `PANTAU_CRON_TOKEN` | token acak |
+| Semua request lambat (beberapa detik) | Database jauh dari server. Pakai PostgreSQL alwaysdata, bukan database di benua lain |
+| `SQLSTATE[25P02] current transaction is aborted` saat migrate ke Neon | Host Neon `-pooler` (PgBouncer); pakai host langsung tanpa `-pooler` |
+| Frontend memanggil `C:/Program Files/Git/api/...` | Git Bash mengubah `/api` jadi path Windows; build dengan `MSYS_NO_PATHCONV=1` |
+| Monitor tidak pernah dicek | Scheduled task belum dibuat atau masih *Disabled* |
+| Perubahan `.env` tidak terbaca | Jalankan `php artisan config:cache` lagi |
 
-**New variable** (nilainya terlihat publik, jadi jangan isi rahasia):
-| Nama | Nilai |
-|---|---|
-| `DB_CONNECTION` | `pgsql` |
-| `APP_URL` | `https://<username>-pantau-api.hf.space` |
-| `FRONTEND_URL` | `http://localhost:3000` (diganti setelah langkah 3) |
-| `QUEUE_CONNECTION` | `sync` |
-| `CACHE_STORE` | `database` |
-| `SESSION_DRIVER` | `array` |
-
-### 2c. Hubungkan GitHub → Space
-1. Hugging Face: foto profil → **Settings** → **Access Tokens** → **Create new token**
-   → tipe **Write** → nama `github-deploy` → salin token (`hf_...`).
-2. GitHub repo `pantau` → **Settings → Secrets and variables → Actions**:
-   - Tab **Secrets** → **New repository secret**: `HF_TOKEN` = token `hf_...`
-   - Tab **Variables** → **New repository variable**: `HF_SPACE` = `<username>/pantau-api`
-3. GitHub → tab **Actions** → **Deploy API** → **Run workflow**.
-4. Kembali ke Space: status **Building** (±5–10 menit) lalu **Running**.
-5. Cek `https://<username>-pantau-api.hf.space/up` → halaman "Application up".
-   Saat start, container otomatis menjalankan migrasi dan membuat akun demo.
-
-Setelah ini, setiap `git push` yang mengubah `api/` otomatis ter-deploy ulang.
-
-## 3. Frontend: Vercel
-
-1. Daftar di vercel.com dengan akun GitHub.
-2. **Add New → Project** → import repo `pantau`.
-3. **Root Directory**: `web` (framework terdeteksi otomatis: Nuxt).
-4. **Environment Variables**: `NUXT_PUBLIC_API_BASE` = `https://<username>-pantau-api.hf.space/api`
-5. **Deploy**. Catat URL-nya, mis. `https://pantau-xxx.vercel.app`.
-6. Kembali ke Space → Settings → Variables → ubah `FRONTEND_URL` ke URL Vercel tersebut (tanpa `/` di akhir).
-   Space otomatis restart. Tanpa ini browser akan memblokir request karena CORS.
-
-## 4. Scheduler: GitHub Actions
-
-Di GitHub: repo → **Settings → Secrets and variables → Actions**
-- Tab **Variables** → New variable: `API_URL` = `https://<username>-pantau-api.hf.space`
-- Tab **Secrets** → New secret: `PANTAU_CRON_TOKEN` = token acak yang sama dengan di Space
-
-Lalu tab **Actions → Cron → Run workflow** untuk mencoba sekali. Harus hijau dan menampilkan
-`"dispatch":"... monitor dikirim ke antrian."`.
-
-## 5. Selesai: cek akhir
-
-- [ ] `https://pantau-xxx.vercel.app/login` → tombol "Isi otomatis akun demo" → masuk dashboard
-- [ ] Banner "Mode demo" muncul; tombol Tambah monitor ditolak dengan pesan yang jelas
-- [ ] "Cek sekarang" di monitor *API Produk* → Up dengan response time nyata
-- [ ] `https://pantau-xxx.vercel.app/status/demo` tampil tanpa login
-- [ ] Ganti link `#` di bagian atas README dengan URL demo
-- [ ] Tambahkan URL Vercel ke kolom **Website** repo GitHub (ikon ⚙️ di bagian About)
-
-## Troubleshooting deploy
-
-| Gejala | Kemungkinan penyebab |
-|---|---|
-| Halaman Vercel error 500 / lama sekali | Space sedang tidur/building, atau `NUXT_PUBLIC_API_BASE` salah |
-| Login gagal "Tidak dapat terhubung ke server" | `FRONTEND_URL` di Space belum diisi URL Vercel (CORS) |
-| Workflow **Deploy API** gagal saat push | `HF_TOKEN` bukan tipe Write, atau `HF_SPACE` salah tulis |
-| Space status **Runtime error** | Buka tab **Logs** di Space; biasanya secret belum diisi |
-| `SQLSTATE ... could not translate host name` | `DB_URL` salah salin / kurang `?sslmode=require` |
-| `Permission denied` di storage | Container harus berjalan sebagai UID 1000 (sudah diatur di Dockerfile) |
-| Workflow Cron / Deploy API dilewati (abu-abu) | Variable `API_URL` / `HF_SPACE` belum dibuat |
-
-Catat setiap masalah baru di [`TROUBLESHOOTING.md`](../TROUBLESHOOTING.md).
+Detail investigasinya ada di [`TROUBLESHOOTING.md`](../TROUBLESHOOTING.md) nomor 7–10.

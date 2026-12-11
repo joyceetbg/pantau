@@ -10,7 +10,7 @@
 ![PHP](https://img.shields.io/badge/PHP-8.4+-777BB4?logo=php&logoColor=white)
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 
-**[🔗 Demo langsung](#)** · **[📄 Halaman status contoh](#)** · Akun demo (hanya-baca): `demo@pantau.test` / `password`
+**[🔗 Demo langsung](https://joyce.alwaysdata.net)** · **[📄 Halaman status contoh](https://joyce.alwaysdata.net/status/demo)** · Akun demo (hanya-baca): `demo@pantau.test` / `password`
 
 </div>
 
@@ -79,7 +79,7 @@ Rancangan lengkap (database, endpoint, halaman): [`docs/RANCANGAN.md`](docs/RANC
 | Frontend | Nuxt 4 (Vue 3, TypeScript), Tailwind CSS 4, Lucide Icons |
 | Database | SQLite (development) / MySQL (production) |
 | Kualitas | PHPUnit (42 test, di SQLite & PostgreSQL), Laravel Pint, vue-tsc, GitHub Actions CI |
-| Deploy | Docker (FrankenPHP, non-root), Hugging Face Spaces, Vercel, Neon, GitHub Actions (CI/CD + cron) |
+| Deploy | Shared hosting alwaysdata (SSH, PostgreSQL, scheduled task), skrip deploy satu perintah; image Docker (FrankenPHP, non-root) diuji di CI |
 
 ## Menjalankan di lokal
 
@@ -122,7 +122,9 @@ cd web && npx nuxi typecheck         # pengecekan tipe TypeScript
 
 ## Deploy
 
-Panduan langkah demi langkah (gratis): [`docs/DEPLOY.md`](docs/DEPLOY.md)
+Live di **https://joyce.alwaysdata.net** (shared hosting gratis): API Laravel dan frontend Nuxt
+dalam satu domain, database PostgreSQL di datacenter yang sama, scheduler lewat scheduled task.
+Update cukup `sh scripts/deploy-alwaysdata.sh`. Panduan lengkap: [`docs/DEPLOY.md`](docs/DEPLOY.md)
 
 ## Endpoint API
 
@@ -174,11 +176,14 @@ didokumentasikan di [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md), di antaranya:
 - Pesan error OpenSSL yang tertutup oleh `error_get_last()`
 - Rate limit yang memblokir semua pengunjung di belakang proxy
 - Seeder yang akan crash di production karena Faker hanya dependensi dev
+- Tiga hosting gratis gagal dipakai (kartu kredit, kuota 0, verifikasi akun) dan perpindahan ke shared hosting
+- Request 7–8 detik karena database di benua lain: diukur, lalu database dipindah ke datacenter yang sama
+- Migrasi gagal lewat connection pooler, dan path `/api` yang diubah Git Bash saat build
 
 ## Rencana pengembangan
 
 - [ ] Notifikasi email & Telegram saat down/pulih
-- [x] Deploy gratis tanpa kartu (Hugging Face Spaces + Vercel + Neon) dengan deploy otomatis, lihat [`docs/DEPLOY.md`](docs/DEPLOY.md)
+- [x] Deploy gratis di shared hosting (alwaysdata) dengan skrip deploy satu perintah, lihat [`docs/DEPLOY.md`](docs/DEPLOY.md)
 - [ ] Deploy di VPS sendiri (Nginx + Supervisor + cron)
 - [ ] Monitor kata kunci (cek isi halaman, bukan hanya status code)
 - [ ] Jendela maintenance terjadwal

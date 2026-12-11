@@ -137,3 +137,81 @@ Job CI **Docker image** membangun image production asli, menjalankan container
 autoloader `--no-dev`) tidak akurat, karena *package discovery* Laravel membaca
 `vendor/composer/installed.json` yang tetap berisi paket dev. Cara yang benar adalah membangun
 image yang sesungguhnya, dan itu dilakukan di CI.
+
+---
+
+## 7. Hosting gratis pertama gagal dipakai (Render, Hugging Face, Vercel)
+
+**Gejala**
+- Render Free: Blueprint dan Web Service manual sama-sama meminta kartu kredit.
+- Hugging Face Spaces (Docker): Space berhenti di `PAUSED` dengan
+  `Quota exceeded for flavor cpu-basic (requested=1): current=0, limit=0`.
+- Vercel: login ditolak, "Your account requires further verification".
+
+**Penyebab**
+Kebijakan anti-penyalahgunaan di paket gratis: akun baru diminta kartu/verifikasi, dan kuota CPU gratis
+Hugging Face untuk akun baru bernilai 0 (dilaporkan banyak pengguna di forum resminya).
+
+**Solusi**
+Pindah ke shared hosting PHP (alwaysdata Free): SSH, PostgreSQL, dan scheduled task tersedia tanpa kartu.
+Frontend Nuxt dibangun sebagai SPA statis dan disajikan oleh Laravel dari domain yang sama,
+sehingga tidak butuh hosting frontend terpisah dan tidak ada urusan CORS.
+
+**Pencegahan / pelajaran**
+Cek syarat akun (kartu, kuota) **sebelum** menyesuaikan kode ke platform tertentu. Karena aplikasinya
+tidak terikat platform (Dockerfile tetap diuji di CI), perpindahan hosting hanya mengubah cara deploy.
+
+## 8. Migrasi ke Neon gagal: `SQLSTATE[25P02]: current transaction is aborted`
+
+**Gejala**
+`php artisan migrate` gagal di migrasi pertama; error asli tertutup oleh 25P02.
+
+**Investigasi**
+Menjalankan `up()` migrasi yang sama **di luar transaksi** lewat skrip kecil berhasil,
+jadi SQL-nya benar dan masalah ada pada koneksi. Connection string memakai host `...-pooler...`.
+
+**Penyebab**
+Host `-pooler` Neon melewati PgBouncer mode transaksi, yang tidak cocok dengan cara Laravel
+menjalankan migrasi dalam transaksi.
+
+**Solusi**
+Memakai host langsung (tanpa `-pooler`) untuk aplikasi ini.
+
+## 9. Semua request lambat 7–8 detik setelah deploy
+
+**Gejala**
+Login di web "diam" (tidak ada respons), tes `curl` ke `/api/login` butuh ±7,5 detik,
+padahal `/up` (tanpa database) hanya ±1 detik.
+
+**Investigasi** (diukur dari server)
+| Operasi | Waktu |
+|---|---|
+| Buka koneksi + query pertama ke Neon | 2.694 ms |
+| Query berikutnya (rata-rata) | 464 ms |
+| bcrypt verifikasi password | 727 ms |
+
+**Penyebab**
+Server di Paris, database di Singapura: setiap query menempuh setengah keliling dunia,
+dan satu request login menjalankan beberapa query (rate limiter di cache database, user, token).
+
+**Solusi**
+Database dipindah ke PostgreSQL alwaysdata di datacenter yang sama (migrasi per tabel turun
+ke 2–37 ms, login ±1 detik). `BCRYPT_ROUNDS=10` untuk CPU shared hosting
+(hash lama otomatis di-rehash saat login).
+
+**Pencegahan**
+Letakkan database **sedekat mungkin** dengan aplikasi, dan ukur latensi query sebelum menyalahkan kode.
+
+## 10. Frontend hasil build memanggil `C:/Program Files/Git/api/login`
+
+**Gejala**
+Build SPA dengan `NUXT_PUBLIC_API_BASE=/api` dari Git Bash menghasilkan
+`apiBase:"C:/Program Files/Git/api"` di HTML.
+
+**Penyebab**
+Git Bash (MSYS) otomatis mengubah argumen/env yang terlihat seperti path Unix (`/api`) menjadi path Windows.
+
+**Solusi**
+Build dengan `MSYS_NO_PATHCONV=1` (sudah ada di `scripts/deploy-alwaysdata.sh`),
+dan selalu periksa hasil build: `grep apiBase .output/public/200.html`.
+

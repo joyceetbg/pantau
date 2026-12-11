@@ -99,6 +99,7 @@ class DatabaseSeeder extends Seeder
             'last_checked_at' => $now,
             'next_check_at' => $now->copy()->addMinutes(15),
             'ssl_expires_at' => Carbon::now()->addDays($downNow ? 9 : 74),
+            'ssl_checked_at' => $now,
         ])->save();
     }
 }

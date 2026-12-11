@@ -7,11 +7,14 @@ use App\Jobs\CheckMonitor;
 use App\Models\Monitor;
 use App\Models\User;
 use App\Services\MonitorChecker;
+use App\Services\SslCertificateChecker;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Laravel\Sanctum\Sanctum;
+use Mockery\MockInterface;
+use RuntimeException;
 use Tests\TestCase;
 
 class MonitorCheckerTest extends TestCase
@@ -24,6 +27,10 @@ class MonitorCheckerTest extends TestCase
 
         // Di test, domain palsu tidak bisa di-resolve; izinkan agar Http::fake yang menjawab.
         config(['pantau.allow_private_targets' => true]);
+
+        // Jangan sentuh jaringan sungguhan untuk cek SSL di test.
+        $this->mock(SslCertificateChecker::class)
+            ->shouldReceive('expiresAt')->andReturn(now()->addDays(60))->byDefault();
     }
 
     private function checker(): MonitorChecker
@@ -152,5 +159,72 @@ class MonitorCheckerTest extends TestCase
         $this->postJson("/api/monitors/{$monitor->id}/check")
             ->assertCreated()
             ->assertJsonPath('data.is_up', true);
+    }
+
+    public function test_ssl_expiry_is_recorded_on_first_https_check(): void
+    {
+        Http::fake(['*' => Http::response('ok', 200)]);
+        $monitor = Monitor::factory()->create(['url' => 'https://contoh.id']);
+
+        $this->checker()->check($monitor);
+
+        $monitor->refresh();
+        $this->assertSame(now()->addDays(60)->toDateString(), $monitor->ssl_expires_at->toDateString());
+        $this->assertNotNull($monitor->ssl_checked_at);
+        $this->assertNull($monitor->ssl_error);
+    }
+
+    public function test_ssl_is_not_rechecked_within_a_day(): void
+    {
+        Http::fake(['*' => Http::response('ok', 200)]);
+        $this->mock(SslCertificateChecker::class, function (MockInterface $mock) {
+            $mock->shouldReceive('expiresAt')->once()->andReturn(now()->addDays(60));
+        });
+        $monitor = Monitor::factory()->create(['url' => 'https://contoh.id']);
+
+        $this->checker()->check($monitor);
+        $this->checker()->check($monitor->fresh());
+
+        $this->travel(25)->hours();
+        $this->mock(SslCertificateChecker::class, function (MockInterface $mock) {
+            $mock->shouldReceive('expiresAt')->once()->andReturn(now()->addDays(59));
+        });
+        $this->checker()->check($monitor->fresh());
+    }
+
+    public function test_ssl_is_skipped_for_plain_http(): void
+    {
+        Http::fake(['*' => Http::response('ok', 200)]);
+        $this->mock(SslCertificateChecker::class, fn (MockInterface $mock) => $mock->shouldNotReceive('expiresAt'));
+        $monitor = Monitor::factory()->create(['url' => 'http://contoh.id']);
+
+        $this->checker()->check($monitor);
+
+        $this->assertNull($monitor->fresh()->ssl_checked_at);
+    }
+
+    public function test_ssl_failure_is_stored_as_error(): void
+    {
+        Http::fake(['*' => Http::response('ok', 200)]);
+        $this->mock(SslCertificateChecker::class, function (MockInterface $mock) {
+            $mock->shouldReceive('expiresAt')->andThrow(new RuntimeException('Sertifikat SSL tidak valid'));
+        });
+        $monitor = Monitor::factory()->create(['url' => 'https://contoh.id']);
+
+        $this->checker()->check($monitor);
+
+        $this->assertSame('Sertifikat SSL tidak valid', $monitor->fresh()->ssl_error);
+        $this->assertNotNull($monitor->fresh()->ssl_checked_at);
+    }
+
+    public function test_check_ssl_command_refreshes_https_monitors(): void
+    {
+        $https = Monitor::factory()->create(['url' => 'https://a.id']);
+        $http = Monitor::factory()->create(['url' => 'http://b.id']);
+
+        $this->artisan('monitors:check-ssl')->assertSuccessful();
+
+        $this->assertNotNull($https->fresh()->ssl_expires_at);
+        $this->assertNull($http->fresh()->ssl_checked_at);
     }
 }

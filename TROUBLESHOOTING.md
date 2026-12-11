@@ -64,3 +64,34 @@ Dashboard tidak terkena karena selalu mengirim `:active="m.is_active"`.
 
 **Pencegahan**
 Untuk prop boolean opsional, selalu tentukan nilai default secara eksplisit.
+
+---
+
+## 4. Cek SSL: semua kegagalan dilaporkan sebagai "Gagal terhubung" (pesan tidak berguna)
+
+**Gejala**
+Saat diuji dengan server HTTPS lokal bersertifikat *self-signed* (`openssl s_server`),
+aplikasi melaporkan "Gagal terhubung untuk membaca sertifikat SSL", padahal penyebab
+sebenarnya adalah sertifikat yang tidak valid.
+
+**Penyebab**
+Saat handshake TLS gagal, PHP memunculkan **tiga warning berurutan**:
+1. `SSL operation failed ... certificate verify failed` ← informasi penting
+2. `Failed to enable crypto`
+3. `Unable to connect to ssl://localhost:8443 (Unknown error)`
+
+Kode lama memakai `@stream_socket_client()` + `error_get_last()`, yang hanya mengembalikan
+warning **terakhir** (paling tidak informatif). Variabel `$errstr` juga kosong.
+
+**Solusi**
+Mengganti operator `@` dengan `set_error_handler()` sementara untuk mengumpulkan **semua**
+warning, lalu menerjemahkannya ke pesan yang ramah pengguna (`SslCertificateChecker::humanize`).
+
+**Pencegahan**
+Unit test `SslCertificateCheckerTest` memakai pesan error asli hasil uji coba ini.
+
+**Cara reproduksi**
+```bash
+openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 42 -subj "/CN=localhost"
+openssl s_server -accept 8443 -cert cert.pem -key key.pem -www
+```

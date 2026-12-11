@@ -27,6 +27,8 @@ class MonitorResource extends JsonResource
             'status' => $this->status,
             'last_checked_at' => $this->last_checked_at,
             'ssl_expires_at' => $this->ssl_expires_at,
+            'ssl_checked_at' => $this->ssl_checked_at,
+            'ssl_error' => $this->ssl_error,
             'uptime' => $this->when(isset($this->uptime), fn () => $this->uptime),
             'avg_response_time_ms' => $this->when(
                 array_key_exists('checks_avg_response_time_ms', $this->getAttributes()),

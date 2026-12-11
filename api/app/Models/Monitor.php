@@ -51,6 +51,7 @@ class Monitor extends Model
             'last_checked_at' => 'datetime',
             'next_check_at' => 'datetime',
             'ssl_expires_at' => 'datetime',
+            'ssl_checked_at' => 'datetime',
         ];
     }
 

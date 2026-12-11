@@ -9,10 +9,19 @@ use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
+use RuntimeException;
 use Throwable;
 
 class MonitorChecker
 {
+    /** Sertifikat SSL cukup dicek ulang sekali sehari. */
+    public const SSL_RECHECK_HOURS = 24;
+
+    public function __construct(
+        private TargetGuard $guard,
+        private SslCertificateChecker $ssl,
+    ) {}
+
     /**
      * Cek satu monitor, simpan hasilnya, dan perbarui status + insiden.
      */
@@ -20,13 +29,53 @@ class MonitorChecker
     {
         $result = $this->probe($monitor);
 
-        return DB::transaction(function () use ($monitor, $result) {
+        $check = DB::transaction(function () use ($monitor, $result) {
             $check = $monitor->checks()->create($result + ['checked_at' => now()]);
 
             $this->applyResult($monitor, $check);
 
             return $check;
         });
+
+        if ($this->sslIsStale($monitor)) {
+            $this->refreshSsl($monitor);
+        }
+
+        return $check;
+    }
+
+    /**
+     * Perbarui tanggal kedaluwarsa sertifikat SSL (hanya untuk URL https).
+     */
+    public function refreshSsl(Monitor $monitor): void
+    {
+        if (! str_starts_with(strtolower($monitor->url), 'https://')) {
+            return;
+        }
+
+        if ($blocked = $this->guard->blockedReason($monitor->url)) {
+            $monitor->forceFill(['ssl_checked_at' => now(), 'ssl_error' => $blocked])->save();
+
+            return;
+        }
+
+        try {
+            $monitor->forceFill([
+                'ssl_expires_at' => $this->ssl->expiresAt($monitor->url, $monitor->timeout_seconds),
+                'ssl_error' => null,
+            ]);
+        } catch (RuntimeException $e) {
+            $monitor->forceFill(['ssl_error' => $e->getMessage()]);
+        }
+
+        $monitor->forceFill(['ssl_checked_at' => now()])->save();
+    }
+
+    private function sslIsStale(Monitor $monitor): bool
+    {
+        return str_starts_with(strtolower($monitor->url), 'https://')
+            && ($monitor->ssl_checked_at === null
+                || $monitor->ssl_checked_at->lt(now()->subHours(self::SSL_RECHECK_HOURS)));
     }
 
     /**
@@ -36,7 +85,7 @@ class MonitorChecker
      */
     private function probe(Monitor $monitor): array
     {
-        if ($blocked = $this->blockedTargetReason($monitor->url)) {
+        if ($blocked = $this->guard->blockedReason($monitor->url)) {
             return ['is_up' => false, 'status_code' => null, 'response_time_ms' => null, 'error' => $blocked];
         }
 
@@ -105,37 +154,6 @@ class MonitorChecker
         }
 
         $monitor->save();
-    }
-
-    /**
-     * Tolak target yang mengarah ke jaringan privat/lokal (pencegahan SSRF).
-     */
-    private function blockedTargetReason(string $url): ?string
-    {
-        if (config('pantau.allow_private_targets')) {
-            return null;
-        }
-
-        $host = parse_url($url, PHP_URL_HOST);
-
-        if (! $host) {
-            return 'URL tidak valid';
-        }
-
-        $host = trim($host, '[]');
-        $ips = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : (gethostbynamel($host) ?: []);
-
-        if ($ips === []) {
-            return 'Domain tidak dapat di-resolve (DNS gagal)';
-        }
-
-        foreach ($ips as $ip) {
-            if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-                return 'Alamat privat/lokal tidak diizinkan';
-            }
-        }
-
-        return null;
     }
 
     private function humanizeConnectionError(string $message, int $timeout): string

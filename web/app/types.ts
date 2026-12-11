@@ -29,6 +29,8 @@ export interface Monitor {
   status: MonitorStatus
   last_checked_at: string | null
   ssl_expires_at: string | null
+  ssl_checked_at: string | null
+  ssl_error: string | null
   uptime?: Partial<Record<'24h' | '7d' | '30d', number | null>>
   avg_response_time_ms?: number | null
   heartbeat?: Heartbeat[]

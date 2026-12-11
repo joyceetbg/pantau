@@ -65,9 +65,19 @@ async function checkNow() {
   }
 }
 
-const sslDaysLeft = computed(() => {
-  const exp = monitor.value?.ssl_expires_at
-  return exp ? Math.floor((new Date(exp).getTime() - Date.now()) / 86_400_000) : null
+const ssl = computed((): { value: string; tone: 'good' | 'bad' | 'default'; hint: string } => {
+  const m = monitor.value
+  if (!m) return { value: '–', tone: 'default', hint: '' }
+  if (!m.url.toLowerCase().startsWith('https://')) return { value: '–', tone: 'default', hint: 'Tidak memakai HTTPS' }
+  if (m.ssl_error) return { value: 'Error', tone: 'bad', hint: m.ssl_error }
+  if (!m.ssl_expires_at) return { value: '–', tone: 'default', hint: 'Belum dicek' }
+  const days = Math.floor((new Date(m.ssl_expires_at).getTime() - Date.now()) / 86_400_000)
+  if (days < 0) return { value: 'Kedaluwarsa', tone: 'bad', hint: `Sejak ${formatDateTime(m.ssl_expires_at)}` }
+  return {
+    value: `${days} hari`,
+    tone: days < 14 ? 'bad' : 'good',
+    hint: days < 14 ? 'Segera perpanjang!' : `Berlaku s.d. ${formatDateTime(m.ssl_expires_at)}`,
+  }
 })
 </script>
 
@@ -153,10 +163,10 @@ const sslDaysLeft = computed(() => {
       <StatCard label="Uptime 30 hari" :value="formatUptime(monitor.uptime?.['30d'])" :icon="TrendingUp" tone="brand" />
       <StatCard
         label="Sertifikat SSL"
-        :value="sslDaysLeft === null ? '–' : `${sslDaysLeft} hari`"
+        :value="ssl.value"
         :icon="ShieldCheck"
-        :tone="sslDaysLeft !== null && sslDaysLeft < 14 ? 'bad' : 'good'"
-        :hint="sslDaysLeft === null ? 'Belum dicek' : sslDaysLeft < 14 ? 'Segera perpanjang!' : 'Sebelum kedaluwarsa'"
+        :tone="ssl.tone"
+        :hint="ssl.hint"
       />
     </div>
 

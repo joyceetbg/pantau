@@ -79,7 +79,7 @@ Rancangan lengkap (database, endpoint, halaman): [`docs/RANCANGAN.md`](docs/RANC
 | Frontend | Nuxt 4 (Vue 3, TypeScript), Tailwind CSS 4, Lucide Icons |
 | Database | SQLite (development) / MySQL (production) |
 | Kualitas | PHPUnit (42 test, di SQLite & PostgreSQL), Laravel Pint, vue-tsc, GitHub Actions CI |
-| Deploy | Docker (FrankenPHP), Render, Vercel, Neon, GitHub Actions cron |
+| Deploy | Docker (FrankenPHP, non-root), Hugging Face Spaces, Vercel, Neon, GitHub Actions (CI/CD + cron) |
 
 ## Menjalankan di lokal
 
@@ -178,7 +178,7 @@ didokumentasikan di [`TROUBLESHOOTING.md`](TROUBLESHOOTING.md), di antaranya:
 ## Rencana pengembangan
 
 - [ ] Notifikasi email & Telegram saat down/pulih
-- [x] Deploy gratis (Render + Vercel + Neon), lihat [`docs/DEPLOY.md`](docs/DEPLOY.md)
+- [x] Deploy gratis tanpa kartu (Hugging Face Spaces + Vercel + Neon) dengan deploy otomatis, lihat [`docs/DEPLOY.md`](docs/DEPLOY.md)
 - [ ] Deploy di VPS sendiri (Nginx + Supervisor + cron)
 - [ ] Monitor kata kunci (cek isi halaman, bukan hanya status code)
 - [ ] Jendela maintenance terjadwal

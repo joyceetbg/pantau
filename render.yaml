@@ -1,3 +1,4 @@
+# ALTERNATIF: hanya jika akun Render-mu tidak meminta kartu kredit. Jalur utama: Hugging Face Spaces (docs/DEPLOY.md).
 # Render Blueprint: Dashboard Render → New → Blueprint → pilih repo ini.
 services:
   - type: web

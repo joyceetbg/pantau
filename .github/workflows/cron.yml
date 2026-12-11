@@ -1,10 +1,10 @@
 name: Cron
 
 # Pengganti cron untuk hosting gratis: memanggil endpoint API tiap 5 menit.
-# Sekaligus mencegah server Render Free tertidur.
+# Sekaligus mencegah server gratis (Hugging Face Space / Render Free) tertidur.
 # Butuh: Settings → Secrets and variables → Actions
-#   - Variable  API_URL            (mis. https://pantau-api.onrender.com)
-#   - Secret    PANTAU_CRON_TOKEN  (sama dengan env di Render)
+#   - Variable  API_URL            (mis. https://namakamu-pantau-api.hf.space)
+#   - Secret    PANTAU_CRON_TOKEN  (sama dengan secret di Space)
 
 on:
   schedule:

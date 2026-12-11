@@ -12,7 +12,7 @@ class DatabaseSeeder extends Seeder
 {
     /**
      * Akun demo: demo@pantau.test / password
-     * Berisi beberapa monitor dengan riwayat cek 7 hari terakhir.
+     * Berisi beberapa monitor dengan riwayat cek 30 hari terakhir.
      */
     public function run(): void
     {
@@ -22,8 +22,8 @@ class DatabaseSeeder extends Seeder
             'email' => 'demo@pantau.test',
         ]);
 
-        $this->seedMonitor($user, 'Website Utama', 'https://example.com', baseMs: 220, outages: [[30, 18]], public: true);
-        $this->seedMonitor($user, 'API Produk', 'https://api.example.com/health', baseMs: 140, outages: [[100, 6], [20, 9]], public: true);
+        $this->seedMonitor($user, 'Website Utama', 'https://example.com', baseMs: 220, outages: [[30, 18], [400, 95]], public: true);
+        $this->seedMonitor($user, 'API Produk', 'https://api.example.com/health', baseMs: 140, outages: [[600, 40], [100, 6], [20, 9]], public: true);
         $this->seedMonitor($user, 'Blog', 'https://blog.example.com', baseMs: 480, public: true);
         $this->seedMonitor($user, 'Panel Admin', 'https://admin.example.com', baseMs: 310, downNow: true);
         $this->seedMonitor($user, 'Server Staging', 'https://staging.example.com', baseMs: 650, active: false);
@@ -51,7 +51,7 @@ class DatabaseSeeder extends Seeder
         ]);
 
         $now = now()->startOfMinute();
-        $start = $now->copy()->subDays(7);
+        $start = $now->copy()->subDays(30);
         $rows = [];
 
         for ($t = $start->copy(); $t->lte($now); $t->addMinutes(15)) {

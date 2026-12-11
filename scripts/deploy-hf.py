@@ -111,6 +111,8 @@ def export_api_folder(target: Path) -> None:
 
 
 def main() -> None:
+    # Terminal Windows memakai encoding cp1252 yang tidak bisa menampilkan simbol seperti ✓.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     values = read_secrets()
     api = HfApi(token=values["HF_TOKEN"])
 

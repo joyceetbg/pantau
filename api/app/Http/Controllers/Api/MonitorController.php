@@ -22,12 +22,15 @@ class MonitorController extends Controller
     /** Rentang waktu yang didukung untuk riwayat cek & uptime. */
     private const PERIODS = ['24h' => 1, '7d' => 7, '30d' => 30];
 
+    /** Jumlah cek terakhir yang dikirim untuk heartbeat bar. */
+    private const HEARTBEAT_SIZE = 40;
+
     public function index(Request $request): AnonymousResourceCollection
     {
         $since = now()->subDay();
 
         $monitors = $request->user()->monitors()
-            ->with('openIncident')
+            ->with(['openIncident', 'recentChecks' => fn ($q) => $q->limit(self::HEARTBEAT_SIZE)])
             ->withCount([
                 'checks as checks_24h' => fn (Builder $q) => $q->where('checked_at', '>=', $since),
                 'checks as up_checks_24h' => fn (Builder $q) => $q->where('checked_at', '>=', $since)->where('is_up', true),
@@ -57,7 +60,7 @@ class MonitorController extends Controller
     {
         Gate::authorize('view', $monitor);
 
-        $monitor->load('openIncident')
+        $monitor->load(['openIncident', 'recentChecks' => fn ($q) => $q->limit(self::HEARTBEAT_SIZE)])
             ->loadAvg(['checks' => fn (Builder $q) => $q->where('checked_at', '>=', now()->subDay())], 'response_time_ms');
 
         $monitor->uptime = collect(self::PERIODS)

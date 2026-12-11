@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeft } from 'lucide-vue-next'
 import type { Monitor, MonitorInput, ValidationErrors } from '~/types'
 
 definePageMeta({ middleware: 'auth' })
@@ -29,10 +30,13 @@ async function save(input: MonitorInput) {
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <NuxtLink to="/" class="text-sm text-slate-500 hover:text-slate-800">← Dashboard</NuxtLink>
-    <h1 class="mt-2 text-2xl font-semibold text-slate-900">Tambah monitor</h1>
-    <div v-if="error" class="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</div>
-    <div class="card mt-6 p-6">
+    <NuxtLink to="/" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white">
+      <ArrowLeft class="size-4" /> Dashboard
+    </NuxtLink>
+    <h1 class="mt-4 text-3xl font-semibold">Tambah monitor</h1>
+    <p class="mt-1 text-slate-500 dark:text-slate-400">Masukkan alamat website atau endpoint API yang ingin dipantau.</p>
+    <div v-if="error" class="alert-error mt-6" role="alert">{{ error }}</div>
+    <div class="card mt-8 p-6 sm:p-8">
       <MonitorForm submit-label="Simpan & cek sekarang" :errors="errors" :pending="pending" @submit="save" />
     </div>
   </div>

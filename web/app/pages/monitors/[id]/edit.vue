@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { ArrowLeft, Trash2 } from 'lucide-vue-next'
 import type { Monitor, MonitorInput, ValidationErrors } from '~/types'
 
 definePageMeta({ middleware: 'auth' })
@@ -44,25 +45,28 @@ async function remove() {
 
 <template>
   <div class="mx-auto max-w-2xl">
-    <NuxtLink :to="`/monitors/${id}`" class="text-sm text-slate-500 hover:text-slate-800">← Kembali</NuxtLink>
-    <h1 class="mt-2 text-2xl font-semibold text-slate-900">Ubah monitor</h1>
+    <NuxtLink :to="`/monitors/${id}`" class="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white">
+      <ArrowLeft class="size-4" /> Kembali
+    </NuxtLink>
+    <h1 class="mt-4 text-3xl font-semibold">Ubah monitor</h1>
 
-    <div v-if="loadError" class="card mt-6 p-6 text-sm text-red-700">{{ errorMessage(loadError) }}</div>
+    <div v-if="loadError" class="alert-error mt-6">{{ errorMessage(loadError) }}</div>
     <template v-else-if="monitor">
-      <div v-if="error" class="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</div>
-      <div class="card mt-6 p-6">
-        <MonitorForm :initial="monitor" submit-label="Simpan perubahan" :errors="errors" :pending="pending" @submit="save" />
+      <p class="mt-1 text-slate-500 dark:text-slate-400">{{ monitor.name }}</p>
+      <div v-if="error" class="alert-error mt-6" role="alert">{{ error }}</div>
+      <div class="card mt-8 p-6 sm:p-8">
+        <MonitorForm :initial="monitor" submit-label="Simpan perubahan" :errors="errors" :pending="pending" :cancel-to="`/monitors/${id}`" @submit="save" />
       </div>
 
-      <div class="card mt-6 border-red-200 p-6">
-        <h2 class="font-semibold text-red-700">Hapus monitor</h2>
-        <p class="mt-1 text-sm text-slate-600">Semua riwayat cek dan insiden monitor ini ikut terhapus permanen.</p>
-        <div class="mt-4 flex gap-3">
-          <button v-if="!confirmingDelete" type="button" class="btn-secondary text-red-700" @click="confirmingDelete = true">
-            Hapus monitor
+      <div class="mt-8 rounded-2xl border border-red-200 p-6 dark:border-red-500/20">
+        <h2 class="font-semibold !text-red-700 dark:!text-red-400">Zona berbahaya</h2>
+        <p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Menghapus monitor juga menghapus semua riwayat cek dan insidennya secara permanen.</p>
+        <div class="mt-4 flex flex-wrap gap-3">
+          <button v-if="!confirmingDelete" type="button" class="btn-secondary !text-red-600 dark:!text-red-400" @click="confirmingDelete = true">
+            <Trash2 class="size-4" /> Hapus monitor
           </button>
           <template v-else>
-            <button type="button" class="btn-danger" @click="remove">Ya, hapus permanen</button>
+            <button type="button" class="btn-danger" @click="remove"><Trash2 class="size-4" /> Ya, hapus permanen</button>
             <button type="button" class="btn-secondary" @click="confirmingDelete = false">Batal</button>
           </template>
         </div>

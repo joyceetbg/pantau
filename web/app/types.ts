@@ -31,8 +31,15 @@ export interface Monitor {
   ssl_expires_at: string | null
   uptime?: Partial<Record<'24h' | '7d' | '30d', number | null>>
   avg_response_time_ms?: number | null
+  heartbeat?: Heartbeat[]
   open_incident?: Incident | null
   created_at: string
+}
+
+export interface Heartbeat {
+  is_up: boolean
+  response_time_ms: number | null
+  checked_at: string
 }
 
 export interface MonitorCheck {

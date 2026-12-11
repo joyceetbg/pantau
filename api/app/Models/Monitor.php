@@ -66,6 +66,16 @@ class Monitor extends Model
         return $this->hasMany(MonitorCheck::class);
     }
 
+    /**
+     * Cek terbaru (urut terbaru dulu), untuk heartbeat bar.
+     *
+     * @return HasMany<MonitorCheck, $this>
+     */
+    public function recentChecks(): HasMany
+    {
+        return $this->hasMany(MonitorCheck::class)->latest('checked_at');
+    }
+
     /** @return HasMany<Incident, $this> */
     public function incidents(): HasMany
     {
@@ -104,5 +114,33 @@ class Monitor extends Model
         }
 
         return round(((int) $stats->up / (int) $stats->total) * 100, 2);
+    }
+
+    /**
+     * Uptime per hari selama N hari terakhir (hari tanpa data bernilai null).
+     *
+     * @return list<array{date: string, uptime: float|null}>
+     */
+    public function dailyUptime(int $days = 30): array
+    {
+        $start = now()->subDays($days - 1)->startOfDay();
+
+        // DATE() didukung SQLite maupun MySQL.
+        $rows = $this->checks()
+            ->where('checked_at', '>=', $start)
+            ->selectRaw('DATE(checked_at) as day, COUNT(*) as total, SUM(CASE WHEN is_up THEN 1 ELSE 0 END) as up')
+            ->groupBy('day')
+            ->get()
+            ->keyBy('day');
+
+        return collect(range(0, $days - 1))->map(function (int $i) use ($start, $rows) {
+            $date = $start->copy()->addDays($i)->toDateString();
+            $row = $rows->get($date);
+
+            return [
+                'date' => $date,
+                'uptime' => $row && $row->total > 0 ? round($row->up / $row->total * 100, 2) : null,
+            ];
+        })->all();
     }
 }

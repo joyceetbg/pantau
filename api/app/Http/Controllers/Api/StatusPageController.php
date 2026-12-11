@@ -40,6 +40,7 @@ class StatusPageController extends Controller
                 'name' => $m->name,
                 'status' => $m->status,
                 'uptime_30d' => $m->checks_30d > 0 ? round($m->up_checks_30d / $m->checks_30d * 100, 2) : null,
+                'daily' => $m->dailyUptime(30),
                 'recent_incidents' => $m->incidents->map(fn ($i) => [
                     'started_at' => $i->started_at,
                     'resolved_at' => $i->resolved_at,

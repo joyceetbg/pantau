@@ -23,7 +23,10 @@ class StatusPageTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'monitors')
             ->assertJsonPath('monitors.0.name', 'Website Utama')
-            ->assertJsonPath('monitors.0.uptime_30d', 100);
+            ->assertJsonPath('monitors.0.uptime_30d', 100)
+            ->assertJsonCount(30, 'monitors.0.daily')
+            ->assertJsonPath('monitors.0.daily.29.uptime', 100)
+            ->assertJsonPath('monitors.0.daily.0.uptime', null);
 
         $this->assertArrayNotHasKey('url', $response->json('monitors.0'));
     }

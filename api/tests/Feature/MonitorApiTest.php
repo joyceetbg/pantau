@@ -56,7 +56,8 @@ class MonitorApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $mine->id)
-            ->assertJsonPath('data.0.uptime.24h', 75);
+            ->assertJsonPath('data.0.uptime.24h', 75)
+            ->assertJsonCount(4, 'data.0.heartbeat');
     }
 
     public function test_show_returns_uptime_for_each_period(): void
@@ -117,5 +118,18 @@ class MonitorApiTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonStructure(['data' => [['cause', 'started_at', 'duration_seconds', 'is_ongoing']], 'meta']);
+    }
+
+    public function test_heartbeat_is_limited_and_ordered_oldest_first(): void
+    {
+        $monitor = Monitor::factory()->for($this->user)->create();
+        foreach (range(1, 45) as $i) {
+            MonitorCheck::factory()->for($monitor)->create(['checked_at' => now()->subMinutes($i)]);
+        }
+
+        $heartbeat = $this->getJson('/api/monitors')->json('data.0.heartbeat');
+
+        $this->assertCount(40, $heartbeat);
+        $this->assertTrue($heartbeat[0]['checked_at'] < $heartbeat[39]['checked_at']);
     }
 }

@@ -4,9 +4,15 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
-  css: ['~/assets/css/main.css'],
+  modules: ['@nuxtjs/color-mode'],
+  css: ['@fontsource-variable/inter', '~/assets/css/main.css'],
   vite: {
     plugins: [tailwindcss()],
+  },
+  colorMode: {
+    classSuffix: '', // menghasilkan class "dark" di <html>
+    preference: 'system',
+    fallback: 'light',
   },
   runtimeConfig: {
     public: {
@@ -15,11 +21,15 @@ export default defineNuxtConfig({
     },
   },
   app: {
+    pageTransition: { name: 'page', mode: 'out-in' },
     head: {
       htmlAttrs: { lang: 'id' },
       title: 'Pantau',
       titleTemplate: '%s · Pantau',
-      meta: [{ name: 'description', content: 'Pantau uptime website dan API kamu.' }],
+      meta: [
+        { name: 'description', content: 'Pantau uptime website dan API kamu.' },
+        { name: 'theme-color', content: '#0d9488' },
+      ],
       link: [{ rel: 'icon', type: 'image/svg+xml', href: '/favicon.svg' }],
     },
   },

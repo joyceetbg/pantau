@@ -32,6 +32,14 @@ class MonitorResource extends JsonResource
                 array_key_exists('checks_avg_response_time_ms', $this->getAttributes()),
                 fn () => $this->checks_avg_response_time_ms === null ? null : (int) round($this->checks_avg_response_time_ms),
             ),
+            'heartbeat' => $this->whenLoaded('recentChecks', fn () => $this->recentChecks
+                ->reverse()
+                ->values()
+                ->map(fn ($c) => [
+                    'is_up' => $c->is_up,
+                    'response_time_ms' => $c->response_time_ms,
+                    'checked_at' => $c->checked_at,
+                ])),
             'open_incident' => new IncidentResource($this->whenLoaded('openIncident')),
             'created_at' => $this->created_at,
         ];

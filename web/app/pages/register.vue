@@ -27,20 +27,21 @@ async function submit() {
 }
 
 const fields = [
-  { key: 'name', label: 'Nama', type: 'text', autocomplete: 'name' },
-  { key: 'username', label: 'Username', type: 'text', autocomplete: 'username', hint: 'Dipakai untuk alamat halaman status publik.' },
-  { key: 'email', label: 'Email', type: 'email', autocomplete: 'email' },
-  { key: 'password', label: 'Password', type: 'password', autocomplete: 'new-password', hint: 'Minimal 8 karakter.' },
-  { key: 'password_confirmation', label: 'Ulangi password', type: 'password', autocomplete: 'new-password' },
+  { key: 'name', label: 'Nama', type: 'text', autocomplete: 'name', placeholder: 'Nama lengkap' },
+  { key: 'username', label: 'Username', type: 'text', autocomplete: 'username', placeholder: 'namakamu', hint: 'Dipakai untuk alamat halaman status publik.' },
+  { key: 'email', label: 'Email', type: 'email', autocomplete: 'email', placeholder: 'nama@email.com' },
+  { key: 'password', label: 'Password', type: 'password', autocomplete: 'new-password', placeholder: 'Minimal 8 karakter' },
+  { key: 'password_confirmation', label: 'Ulangi password', type: 'password', autocomplete: 'new-password', placeholder: '••••••••' },
 ] as const
 </script>
 
 <template>
-  <h1 class="text-xl font-semibold text-slate-900">Buat akun</h1>
+  <h1 class="text-3xl font-semibold">Buat akun</h1>
+  <p class="mt-2 text-slate-500 dark:text-slate-400">Mulai pantau website pertamamu dalam semenit.</p>
 
-  <div v-if="error" class="mt-5 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700" role="alert">{{ error }}</div>
+  <div v-if="error" class="alert-error mt-6" role="alert">{{ error }}</div>
 
-  <form class="mt-6 space-y-4" novalidate @submit.prevent="submit">
+  <form class="mt-8 space-y-4" novalidate @submit.prevent="submit">
     <div v-for="f in fields" :key="f.key">
       <label :for="f.key" class="label">{{ f.label }}</label>
       <input
@@ -48,17 +49,19 @@ const fields = [
         v-model="form[f.key]"
         :type="f.type"
         :autocomplete="f.autocomplete"
+        :placeholder="f.placeholder"
         class="input"
         :aria-invalid="!!errors?.[f.key]"
         required
       >
       <p v-if="errors?.[f.key]" class="field-error">{{ errors[f.key]![0] }}</p>
-      <p v-else-if="'hint' in f" class="mt-1 text-xs text-slate-500">{{ f.hint }}</p>
+      <p v-else-if="'hint' in f" class="mt-1.5 text-xs text-slate-500">{{ f.hint }}</p>
     </div>
-    <button type="submit" class="btn-primary w-full" :disabled="pending">{{ pending ? 'Memproses…' : 'Daftar' }}</button>
+    <button type="submit" class="btn-primary mt-2 w-full" :disabled="pending">{{ pending ? 'Memproses…' : 'Buat akun' }}</button>
   </form>
 
-  <p class="mt-6 text-center text-sm text-slate-500">
-    Sudah punya akun? <NuxtLink to="/login" class="font-medium text-brand-700 hover:underline">Masuk</NuxtLink>
+  <p class="mt-8 text-center text-sm text-slate-500 dark:text-slate-400">
+    Sudah punya akun?
+    <NuxtLink to="/login" class="font-semibold text-brand-700 hover:underline dark:text-brand-400">Masuk</NuxtLink>
   </p>
 </template>

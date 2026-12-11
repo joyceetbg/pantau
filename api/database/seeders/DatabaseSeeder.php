@@ -17,7 +17,7 @@ class DatabaseSeeder extends Seeder
     public function run(): void
     {
         $user = User::factory()->create([
-            'name' => 'Akun Demo',
+            'name' => 'Rina Kartika',
             'username' => 'demo',
             'email' => 'demo@pantau.test',
         ]);
@@ -50,8 +50,9 @@ class DatabaseSeeder extends Seeder
             'is_active' => $active,
         ]);
 
-        $now = now()->startOfMinute();
-        $start = $now->copy()->subDays(30);
+        // Monitor yang dijeda berhenti dicek 3 hari lalu.
+        $now = $active ? now()->startOfMinute() : now()->startOfMinute()->subDays(3);
+        $start = now()->startOfMinute()->subDays(30);
         $rows = [];
 
         for ($t = $start->copy(); $t->lte($now); $t->addMinutes(15)) {
@@ -97,7 +98,7 @@ class DatabaseSeeder extends Seeder
             'status' => $downNow ? MonitorStatus::Down : MonitorStatus::Up,
             'consecutive_failures' => $downNow ? 3 : 0,
             'last_checked_at' => $now,
-            'next_check_at' => $now->copy()->addMinutes(15),
+            'next_check_at' => $active ? $now->copy()->addMinutes(15) : null,
             'ssl_expires_at' => Carbon::now()->addDays($downNow ? 9 : 74),
             'ssl_checked_at' => $now,
         ])->save();

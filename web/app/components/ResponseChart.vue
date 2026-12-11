@@ -53,7 +53,7 @@ const chart = computed(() => {
 
 /** Bulatkan batas atas sumbu Y ke angka yang enak dibaca. */
 function niceMax(v: number) {
-  const steps = [100, 200, 250, 500, 750, 1000, 1500, 2000, 3000, 5000, 10000, 30000]
+  const steps = [100, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1500, 2000, 3000, 5000, 10000, 30000]
   return steps.find(s => s >= v * 1.1) ?? Math.ceil(v / 1000) * 1000
 }
 

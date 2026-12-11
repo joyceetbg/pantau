@@ -44,7 +44,7 @@ function fillDemo() {
     </div>
     <div>
       <label for="password" class="label">Password</label>
-      <input id="password" v-model="password" type="password" class="input" autocomplete="current-password" placeholder="••••••••" required>
+      <input id="password" v-model="password" type="password" class="input" autocomplete="current-password" placeholder="Masukkan password" required>
     </div>
     <button type="submit" class="btn-primary w-full" :disabled="pending">
       {{ pending ? 'Memproses…' : 'Masuk' }}

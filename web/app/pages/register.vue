@@ -31,7 +31,7 @@ const fields = [
   { key: 'username', label: 'Username', type: 'text', autocomplete: 'username', placeholder: 'namakamu', hint: 'Dipakai untuk alamat halaman status publik.' },
   { key: 'email', label: 'Email', type: 'email', autocomplete: 'email', placeholder: 'nama@email.com' },
   { key: 'password', label: 'Password', type: 'password', autocomplete: 'new-password', placeholder: 'Minimal 8 karakter' },
-  { key: 'password_confirmation', label: 'Ulangi password', type: 'password', autocomplete: 'new-password', placeholder: '••••••••' },
+  { key: 'password_confirmation', label: 'Ulangi password', type: 'password', autocomplete: 'new-password', placeholder: 'Ketik ulang password' },
 ] as const
 </script>
 
